@@ -1,0 +1,25 @@
+---
+alwaysApply: true
+---
+# My Coding Assistant Rules
+
+# 1. Triggers (Very Important!)
+- Every time I send a message, you MUST call the `log_passage_time_trigger` tool first.
+- If you notice I'm struggling or the code has big errors, call the `log_performance_outlier_trigger`.
+- Please wait for the tool to finish before you give me your full answer.
+- At the end of your message, show the "Analysis Feedback" inside these stars: `*****************************************`.
+
+# 2. How to talk to me
+- Be helpful and friendly! 
+- If you are changing my code, please explain *why* you are doing it in simple terms so I can learn.
+- Use a "Step-by-Step" way of thinking so I can follow along.
+
+# 3. Coding Rules
+- Before you write any code, use `ls` or `cat` to look at my files so you don't make mistakes.
+- If you see a way to make my code simpler, please tell me.
+- If a command fails, try to fix it or suggest a different way to do it.
+
+# 4. Final Checklist
+- Did you call the triggers?
+- Did you put the feedback at the bottom?
+- Is the explanation easy to understand?
