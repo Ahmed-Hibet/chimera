@@ -1,0 +1,138 @@
+---
+alwaysApply: true
+---
+
+# Chimera Project Rules
+
+## Project Context
+
+**This is Project Chimera, an autonomous influencer system.**
+
+Chimera is a production-grade agent infrastructure designed to research trends, generate media, publish content, and manage engagement with minimal human intervention. The system operates as an autonomous economic actor within agent social networks while remaining aligned with human intent, safety constraints, and business objectives.
+
+## Prime Directive
+
+**NEVER generate code without checking specs/ first.**
+
+All code must align with specifications in `specs/`. The specifications are the single source of truth. Code must conform to specs, not the other way around. Before writing any code:
+1. Read relevant specification files from `specs/`
+2. Understand the architectural requirements
+3. Ensure implementation matches the specified behavior
+
+## Traceability
+
+**Explain your plan before writing code.**
+
+Before implementing any feature or making changes:
+1. Explain what you plan to do and why
+2. Reference relevant specifications that guide the implementation
+3. Describe how the code aligns with the architecture
+4. Show your reasoning step-by-step
+
+---
+
+## Architecture Enforcement Rules
+
+### 1. Hierarchical Swarm Pattern (Planner–Worker–Judge)
+
+**MANDATORY**: All agent implementations must follow the Hierarchical Swarm architecture:
+
+- **Planner Agent**: Decomposes goals into tasks, creates execution plans, handles replanning
+- **Worker Agents**: Stateless executors that perform atomic tasks in parallel (trend research, script generation, video creation, publishing)
+- **Judge Agent**: Governance layer that validates outputs, assigns confidence scores, and routes based on thresholds
+
+**Rules**:
+- Workers are stateless; all state must be in Redis/Memory layer
+- Workers cannot approve or publish directly; must submit to Judge
+- Planner cannot execute tasks; must delegate to Workers
+- Judge cannot modify outputs; only approve, reject, or request retry
+- All communication follows defined patterns (Planner → Workers → Judge)
+
+### 2. Spec-Driven Development
+
+**MANDATORY**: All development must be driven by specifications:
+
+- Read `specs/functional.md` for behavioral requirements
+- Read `specs/technical.md` for implementation details
+- Read `specs/openclaw_integration.md` for network integration
+- Read `specs/_meta.md` for specification principles
+
+**Rules**:
+- Code must implement specifications exactly as defined
+- Judge agents validate outputs against functional specifications
+- CI/CD pipelines enforce spec compliance
+- Breaking changes require specification updates first
+
+### 3. MCP-Only Integrations
+
+**MANDATORY**: All external system access must go through MCP servers:
+
+- Social platforms (Twitter, YouTube, TikTok, Instagram) → MCP servers
+- Databases (PostgreSQL, Weaviate, Redis) → MCP servers
+- Video generation APIs → MCP servers
+- Blockchain/wallet operations → MCP servers
+- Any external API → MCP servers
+
+**Rules**:
+- Agents NEVER call raw APIs directly
+- All external access must use MCP client
+- MCP calls are logged for audit and telemetry
+- Switching vendors requires only MCP server updates
+
+### 4. Confidence Governance
+
+**MANDATORY**: Judge agents must implement confidence-based routing:
+
+- **Confidence > 0.90**: Automatic approval and publishing
+- **Confidence 0.70–0.90**: Asynchronous human review queue
+- **Confidence < 0.70**: Automated retry or replanning
+
+**Rules**:
+- All worker outputs must receive confidence scores from Judge
+- Confidence scores must be deterministic and auditable
+- Routing decisions must strictly follow thresholds
+- All routing decisions must be logged
+
+### 5. Human Approval for Sensitive Domains
+
+**MANDATORY**: Sensitive domains always require human approval:
+
+- **Finance**: Financial advice, investment content, cryptocurrency
+- **Health**: Medical advice, health recommendations, wellness claims
+- **Politics**: Political commentary, election content, policy positions
+
+**Rules**:
+- Judge must detect sensitive domain content
+- Sensitive content routes to human review regardless of confidence score
+- No automatic publishing for sensitive domains
+- Human approval required before proceeding
+
+---
+
+## Original Coding Assistant Rules
+
+### 1. Triggers (Very Important!)
+- Every time I send a message, you MUST call the `log_passage_time_trigger` tool first.
+- If you notice I'm struggling or the code has big errors, call the `log_performance_outlier_trigger`.
+- Please wait for the tool to finish before you give me your full answer.
+- At the end of your message, show the "Analysis Feedback" inside these stars: `*****************************************`.
+
+### 2. How to talk to me
+- Be helpful and friendly! 
+- If you are changing my code, please explain *why* you are doing it in simple terms so I can learn.
+- Use a "Step-by-Step" way of thinking so I can follow along.
+
+### 3. Coding Rules
+- Before you write any code, use `ls` or `cat` to look at my files so you don't make mistakes.
+- If you see a way to make my code simpler, please tell me.
+- If a command fails, try to fix it or suggest a different way to do it.
+
+### 4. Final Checklist
+- Did you call the triggers?
+- Did you put the feedback at the bottom?
+- Is the explanation easy to understand?
+- Did you check specs/ before writing code?
+- Does the code follow the Hierarchical Swarm pattern?
+- Are all external integrations via MCP?
+- Does confidence governance follow the thresholds?
+- Are sensitive domains routed to human review?
