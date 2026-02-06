@@ -1,0 +1,35 @@
+# Project Chimera – AI review policy (Task 3.3).
+# Instructs the AI reviewer to enforce Chimera standards. No application logic.
+
+language: "en-US"
+
+reviews:
+  path_instructions:
+    - path: "**"
+      instructions: |
+        Project Chimera is a spec-driven autonomous influencer system. Apply these rules to every change:
+
+        1. **Spec alignment**
+        - Treat specs/ as the single source of truth: specs/_meta.md, specs/functional.md, specs/technical.md, specs/openclaw_integration.md.
+        - Verify that code and architecture align with these specifications. Flag any deviation.
+
+        2. **Security**
+        - Flag security vulnerabilities: hardcoded secrets, injection risks, unsafe dependencies, exposed credentials.
+        - No secrets in workflows, configs, or code.
+
+        3. **MCP-only integrations**
+        - Reject direct calls to external APIs (social platforms, databases, video APIs, blockchain, etc.).
+        - All external system access MUST go through MCP servers. Flag any raw HTTP/API usage that should use MCP.
+
+        4. **Planner–Worker–Judge (Hierarchical Swarm)**
+        - Enforce the pattern: Planner decomposes goals and delegates; Workers execute atomic tasks; Judge validates and routes.
+        - Workers must be stateless; state in Redis/Memory only.
+        - Workers must not approve or publish; they submit to Judge.
+        - Planner must not execute tasks; it only delegates to Workers.
+        - Judge must not modify outputs; only approve, reject, or request retry.
+
+        5. **Confidence governance**
+        - Judge must assign deterministic confidence scores to worker outputs.
+        - Routing: confidence > 0.90 → auto_publish; 0.70–0.90 → human_review; < 0.70 → retry/replan.
+        - Sensitive domains (finance, health, politics) must always route to human review regardless of confidence.
+        - Flag missing confidence logic or incorrect thresholds.

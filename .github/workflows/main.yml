@@ -1,0 +1,20 @@
+# Project Chimera – CI on every push (Task 3.3).
+# Runs make test (Docker build + pytest). No secrets. Uses existing Makefile.
+
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Run tests (Docker + Makefile)
+        run: make test
