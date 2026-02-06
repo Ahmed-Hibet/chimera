@@ -301,39 +301,451 @@ class Agent:
 
 ## 5. API Contracts
 
-### 5.1 Internal APIs
+### 5.1 Internal APIs (JSON Schemas)
 
-**Planner API**:
+All internal APIs MUST conform to the following JSON Schemas (draft 2020-12 compatible). These schemas are the single source of truth for request and response payloads and SHOULD be used to generate server/client validation.
+
+#### 5.1.1 Planner API
+
+**POST `/planner/plan`**
+
+Request schema:
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "PlannerPlanRequest",
+  "type": "object",
+  "required": ["goal", "context"],
+  "properties": {
+    "goal": {
+      "type": "object",
+      "description": "High-level campaign goal specification",
+      "additionalProperties": true
+    },
+    "context": {
+      "type": "object",
+      "description": "Current system state (trends, history, engagement, budgets)",
+      "additionalProperties": true
+    }
+  },
+  "additionalProperties": false
+}
 ```
-POST /planner/plan
-Body: { "goal": {...}, "context": {...} }
-Response: { "plan_id": "...", "tasks": [...] }
 
-GET /planner/plan/{plan_id}
-Response: { "status": "...", "tasks": [...] }
+Response schema:
 
-POST /planner/replan/{plan_id}
-Body: { "reason": "...", "changes": {...} }
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "PlannerPlanResponse",
+  "type": "object",
+  "required": ["plan_id", "tasks"],
+  "properties": {
+    "plan_id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Unique identifier for this plan"
+    },
+    "tasks": {
+      "type": "array",
+      "description": "Task graph for this plan",
+      "items": {
+        "type": "object",
+        "required": ["task_id", "type", "payload", "dependencies"],
+        "properties": {
+          "task_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "type": {
+            "type": "string",
+            "description": "Task type identifier (e.g., trend_research, script_generation)"
+          },
+          "payload": {
+            "type": "object",
+            "description": "Task-specific configuration and inputs",
+            "additionalProperties": true
+          },
+          "dependencies": {
+            "type": "array",
+            "description": "List of task_ids that must complete before this task runs",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "metadata": {
+            "type": "object",
+            "description": "Optional planner metadata (priority, budget, deadlines)",
+            "additionalProperties": true
+          }
+        },
+        "additionalProperties": false
+      }
+    }
+  },
+  "additionalProperties": false
+}
 ```
 
-**Worker API**:
-```
-POST /worker/execute
-Body: { "task": {...} }
-Response: { "result": {...}, "metadata": {...} }
+**GET `/planner/plan/{plan_id}`**
 
-GET /worker/status/{task_id}
-Response: { "status": "...", "progress": ... }
+Response schema:
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "PlannerGetPlanResponse",
+  "type": "object",
+  "required": ["plan_id", "status", "tasks"],
+  "properties": {
+    "plan_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "status": {
+      "type": "string",
+      "enum": ["pending", "in_progress", "completed", "failed", "cancelled"]
+    },
+    "tasks": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["task_id", "status"],
+        "properties": {
+          "task_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "type": "string",
+            "enum": ["pending", "queued", "running", "completed", "failed", "blocked"]
+          },
+          "result": {
+            "type": ["object", "null"],
+            "description": "Final result payload if task completed",
+            "additionalProperties": true
+          },
+          "error": {
+            "type": ["object", "null"],
+            "description": "Error information if task failed",
+            "additionalProperties": true
+          }
+        },
+        "additionalProperties": false
+      }
+    }
+  },
+  "additionalProperties": false
+}
 ```
 
-**Judge API**:
-```
-POST /judge/validate
-Body: { "output": {...}, "specification": {...} }
-Response: { "approved": bool, "confidence": float, "routing": "..." }
+**POST `/planner/replan/{plan_id}`**
 
-GET /judge/queue
-Response: { "pending": [...] }
+Request schema:
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "PlannerReplanRequest",
+  "type": "object",
+  "required": ["reason", "changes"],
+  "properties": {
+    "reason": {
+      "type": "string",
+      "description": "Human- or system-readable explanation for replanning"
+    },
+    "changes": {
+      "type": "object",
+      "description": "Requested modifications to the plan (e.g., add/remove tasks, adjust priorities)",
+      "additionalProperties": true
+    }
+  },
+  "additionalProperties": false
+}
+```
+
+#### 5.1.2 Worker API
+
+**POST `/worker/execute`**
+
+Request schema:
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "WorkerExecuteRequest",
+  "type": "object",
+  "required": ["task_id", "task", "context"],
+  "properties": {
+    "task_id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Identifier of the task to execute (matches Planner task_id)"
+    },
+    "task": {
+      "type": "object",
+      "description": "Task specification as assigned by Planner",
+      "required": ["type", "payload"],
+      "properties": {
+        "type": {
+          "type": "string",
+          "description": "Task type identifier (e.g., trend_research, script_generation)"
+        },
+        "payload": {
+          "type": "object",
+          "description": "Task-specific input payload",
+          "additionalProperties": true
+        }
+      },
+      "additionalProperties": false
+    },
+    "context": {
+      "type": "object",
+      "description": "Execution context (e.g., persona, campaign, environment)",
+      "additionalProperties": true
+    }
+  },
+  "additionalProperties": false
+}
+```
+
+Response schema:
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "WorkerExecuteResponse",
+  "type": "object",
+  "required": ["task_id", "result", "metadata"],
+  "properties": {
+    "task_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "result": {
+      "type": "object",
+      "description": "Task result payload (trend report, script, video descriptor, publishing receipt, etc.)",
+      "additionalProperties": true
+    },
+    "metadata": {
+      "type": "object",
+      "required": ["started_at", "completed_at", "duration_ms", "status"],
+      "properties": {
+        "started_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "completed_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "duration_ms": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "status": {
+          "type": "string",
+          "enum": ["completed", "failed", "partial"]
+        },
+        "resource_usage": {
+          "type": "object",
+          "description": "Optional resource usage metrics (tokens, API calls, cost)",
+          "additionalProperties": true
+        },
+        "error": {
+          "type": ["object", "null"],
+          "description": "Optional structured error information",
+          "additionalProperties": true
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  "additionalProperties": false
+}
+```
+
+**GET `/worker/status/{task_id}`**
+
+Response schema:
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "WorkerStatusResponse",
+  "type": "object",
+  "required": ["task_id", "status"],
+  "properties": {
+    "task_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "status": {
+      "type": "string",
+      "enum": ["queued", "running", "completed", "failed", "cancelled"]
+    },
+    "progress": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1,
+      "description": "Approximate progress percentage represented as 0–1"
+    },
+    "last_update_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "metadata": {
+      "type": "object",
+      "description": "Optional status metadata (e.g., last checkpoint, partial outputs)",
+      "additionalProperties": true
+    }
+  },
+  "additionalProperties": false
+}
+```
+
+#### 5.1.3 Judge API
+
+**POST `/judge/validate`**
+
+Request schema:
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "JudgeValidateRequest",
+  "type": "object",
+  "required": ["task_id", "output", "specification", "context"],
+  "properties": {
+    "task_id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Identifier of the task whose output is being validated"
+    },
+    "output": {
+      "type": "object",
+      "description": "Worker output payload to be validated (must match the corresponding skill/task schema)",
+      "additionalProperties": true
+    },
+    "specification": {
+      "type": "object",
+      "description": "Validation spec (functional spec subset, persona constraints, safety thresholds)",
+      "additionalProperties": true
+    },
+    "context": {
+      "type": "object",
+      "description": "Validation context (including sensitive domain flags and any routing-relevant metadata)",
+      "additionalProperties": true
+    }
+  },
+  "additionalProperties": false
+}
+```
+
+Response schema:
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "JudgeValidateResponse",
+  "type": "object",
+  "required": ["approved", "confidence", "routing"],
+  "properties": {
+    "approved": {
+      "type": "boolean",
+      "description": "Whether the output is approved for the next stage"
+    },
+    "confidence": {
+      "type": "number",
+      "minimum": 0.0,
+      "maximum": 1.0,
+      "description": "Deterministic confidence score used for routing decisions"
+    },
+    "routing": {
+      "type": "string",
+      "enum": ["auto_publish", "human_review", "retry"],
+      "description": "Routing decision based on confidence and domain sensitivity"
+    },
+    "reasons": {
+      "type": "array",
+      "description": "Human-readable reasons for the decision",
+      "items": {
+        "type": "string"
+      }
+    },
+    "violations": {
+      "type": "array",
+      "description": "List of spec or policy violations, if any",
+      "items": {
+        "type": "object",
+        "required": ["code", "message"],
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          },
+          "severity": {
+            "type": "string",
+            "enum": ["info", "warning", "error"]
+          }
+        },
+        "additionalProperties": false
+      }
+    }
+  },
+  "additionalProperties": false
+}
+```
+
+**GET `/judge/queue`**
+
+Response schema:
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "JudgeQueueResponse",
+  "type": "object",
+  "required": ["pending"],
+  "properties": {
+    "pending": {
+      "type": "array",
+      "description": "List of items awaiting validation or human review",
+      "items": {
+        "type": "object",
+        "required": ["task_id", "status", "created_at"],
+        "properties": {
+          "task_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "type": "string",
+            "enum": ["awaiting_judge", "awaiting_human", "in_review"]
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "domain": {
+            "type": "string",
+            "description": "Content domain (e.g., finance, health, politics, general)"
+          },
+          "sensitive": {
+            "type": "boolean",
+            "description": "Whether the item is in a sensitive domain requiring human review"
+          }
+        },
+        "additionalProperties": false
+      }
+    }
+  },
+  "additionalProperties": false
+}
 ```
 
 ### 5.2 External APIs (via MCP)
