@@ -1,0 +1,16 @@
+# Avoid copying secrets, caches, and large or irrelevant content.
+.git
+.venv
+venv
+env
+__pycache__
+.pytest_cache
+.mypy_cache
+.ruff_cache
+*.pyc
+.coverage
+coverage.xml
+files/
+.cursor
+.idea
+.vscode
